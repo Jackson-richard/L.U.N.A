@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Expo & React Native
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/android/
+mobile/ios/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Testing & coverage
+coverage/
+.pytest_cache/
+.coverage
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
