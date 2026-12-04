@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -32,16 +33,185 @@ class LunaAppError(Exception):
 
 
 class EngineNotImplementedError(LunaAppError):
-    """Raised when a Phase 2+ engine capability is invoked in Phase 1."""
+    """Raised when an unimplemented engine capability is invoked."""
 
     def __init__(self, engine_name: str, capability: str) -> None:
         super().__init__(
             message=(
-                f"Engine '{engine_name}' capability '{capability}' is not implemented in Phase 1."
+                f"Engine '{engine_name}' capability '{capability}' is not implemented yet."
             ),
             code="ENGINE_NOT_IMPLEMENTED",
             status_code=status.HTTP_501_NOT_IMPLEMENTED,
-            details={"engine": engine_name, "capability": capability, "phase": 1},
+            details={"engine": engine_name, "capability": capability},
+        )
+
+
+class UnauthorizedError(LunaAppError):
+    """Raised when development API authentication fails."""
+
+    def __init__(self, message: str = "Missing or invalid LUNA development token.") -> None:
+        super().__init__(
+            message=message,
+            code="UNAUTHORIZED",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+
+class RateLimitExceededError(LunaAppError):
+    """Raised when cognitive request rate limit is exceeded."""
+
+    def __init__(self, retry_after_seconds: int) -> None:
+        super().__init__(
+            message="Rate limit exceeded. Please wait briefly before sending another message.",
+            code="RATE_LIMIT_EXCEEDED",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            details={"retry_after_seconds": retry_after_seconds},
+        )
+
+
+class CognitiveNotConfiguredError(LunaAppError):
+    """Raised when GEMINI_API_KEY is missing."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Cognitive Engine is not configured: GEMINI_API_KEY is missing.",
+            code="GEMINI_NOT_CONFIGURED",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+class CognitiveAuthError(LunaAppError):
+    """Raised when Gemini rejects the configured API credentials."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Gemini API credentials were rejected. Verify GEMINI_API_KEY on the backend.",
+            code="GEMINI_AUTH_ERROR",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        )
+
+
+class CognitiveQuotaError(LunaAppError):
+    """Raised when Gemini API quota or upstream rate limit is exhausted."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Gemini API quota or rate limit was reached. Please try again shortly.",
+            code="GEMINI_QUOTA_EXCEEDED",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+
+class CognitiveModelUnavailableError(LunaAppError):
+    """Raised when configured Gemini models are unavailable."""
+
+    def __init__(self, model: str) -> None:
+        super().__init__(
+            message=f"Configured Gemini model '{model}' is unavailable.",
+            code="GEMINI_MODEL_UNAVAILABLE",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            details={"model": model},
+        )
+
+
+class CognitiveTimeoutError(LunaAppError):
+    """Raised when Gemini API does not respond within the configured timeout."""
+
+    def __init__(self, timeout_seconds: float) -> None:
+        super().__init__(
+            message="LUNA took too long to respond. Please retry.",
+            code="GEMINI_TIMEOUT",
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            details={"timeout_seconds": timeout_seconds},
+        )
+
+
+class CognitiveInvalidResponseError(LunaAppError):
+    """Raised when Gemini returns malformed output or invalid tool arguments."""
+
+    def __init__(self, message: str = "Received an invalid response from the AI model.") -> None:
+        super().__init__(
+            message=message,
+            code="GEMINI_INVALID_RESPONSE",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        )
+
+
+class VoiceNotConfiguredError(LunaAppError):
+    """Raised when FISH_AUDIO_API_KEY is missing."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Voice Engine is not configured: FISH_AUDIO_API_KEY is missing.",
+            code="VOICE_NOT_CONFIGURED",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+class VoiceAuthError(LunaAppError):
+    """Raised when Fish Audio rejects API credentials."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Fish Audio rejected API credentials. Verify FISH_AUDIO_API_KEY.",
+            code="FISH_AUDIO_AUTH_ERROR",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        )
+
+
+class VoiceCreditExhaustedError(LunaAppError):
+    """Raised when Fish Audio returns 402 insufficient credit."""
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(
+            message=message or "Fish Audio API credit is exhausted for the configured model.",
+            code="FISH_AUDIO_CREDIT_EXHAUSTED",
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+        )
+
+
+class VoiceRateLimitError(LunaAppError):
+    """Raised when Fish Audio rate limit is hit."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message="Fish Audio rate limit reached. Please retry shortly.",
+            code="FISH_AUDIO_RATE_LIMITED",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+
+class VoiceTimeoutError(LunaAppError):
+    """Raised when Fish Audio synthesis exceeds timeout."""
+
+    def __init__(self, timeout_seconds: float) -> None:
+        super().__init__(
+            message="Voice synthesis timed out while waiting for Fish Audio.",
+            code="FISH_AUDIO_TIMEOUT",
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            details={"timeout_seconds": timeout_seconds},
+        )
+
+
+class VoiceInvalidAudioError(LunaAppError):
+    """Raised when Fish Audio returns empty or malformed audio."""
+
+    def __init__(self, message: str = "Received invalid audio data from Fish Audio.") -> None:
+        super().__init__(
+            message=message,
+            code="FISH_AUDIO_INVALID_AUDIO",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+        )
+
+
+class VoiceUpstreamError(LunaAppError):
+    """Raised on unexpected Fish Audio service failure."""
+
+    def __init__(self, message: str = "Fish Audio synthesis failed.") -> None:
+        super().__init__(
+            message=message,
+            code="FISH_AUDIO_UPSTREAM_ERROR",
+            status_code=status.HTTP_502_BAD_GATEWAY,
         )
 
 
@@ -78,8 +248,13 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "details": exc.details,
             },
         )
+        headers: dict[str, str] = {}
+        retry_after = exc.details.get("retry_after_seconds")
+        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS and retry_after is not None:
+            headers["Retry-After"] = str(retry_after)
         return JSONResponse(
             status_code=exc.status_code,
+            headers=headers,
             content=_error_payload(
                 code=exc.code,
                 message=exc.message,
@@ -92,9 +267,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_validation_error(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        safe_errors = jsonable_encoder(exc.errors())
         logger.info(
             "Request validation failed",
-            extra={"path": request.url.path, "errors": exc.errors()},
+            extra={"path": request.url.path, "error_count": len(safe_errors)},
         )
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -102,7 +278,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 code="VALIDATION_ERROR",
                 message="Request payload or query parameters failed validation.",
                 request=request,
-                details=exc.errors(),
+                details=safe_errors,
             ),
         )
 

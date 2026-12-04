@@ -70,6 +70,10 @@ def configure_logging(level: str = "INFO") -> None:
         uvicorn_logger.handlers.clear()
         uvicorn_logger.propagate = True
 
+    # Prevent debug logs from third-party HTTP/WS clients leaking auth headers.
+    for noisy_logger in ("httpx", "httpcore", "websockets", "google_genai"):
+        logging.getLogger(noisy_logger).setLevel(logging.WARNING)
+
 
 def get_logger(name: str) -> logging.Logger:
     """Retrieve a named logger."""

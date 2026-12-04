@@ -89,11 +89,16 @@ cd backend
 .\.venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Verify health endpoints:
+Verify health & Cognitive Engine endpoints:
 - `GET http://localhost:8000/health`
 - `GET http://localhost:8000/api/v1/health`
 - `GET http://localhost:8000/api/v1/engines/status`
+- `GET http://localhost:8000/api/v1/cognitive/status`
+- `POST http://localhost:8000/api/v1/cognitive/chat`
+- `POST http://localhost:8000/api/v1/cognitive/tool-result`
 - Interactive docs: `http://localhost:8000/docs`
+
+> For physical Android testing over USB/LAN, set `EXPO_PUBLIC_API_URL=http://<YOUR_PC_LAN_IP>:8000` (default `http://10.0.2.2:8000` targets the Android emulator) and configure `GEMINI_API_KEY` in `backend/.env`.
 
 ### Start the Mobile App (Expo Development Build)
 

@@ -1,11 +1,11 @@
-"""Voice Engine placeholder package (Phase 2+: Gemini Live API real-time audio)."""
+"""Voice Engine package (Phase 4: Fish Audio TTS synthesis & streaming)."""
 
 from app.engines import EngineDescriptor
 
 DESCRIPTOR = EngineDescriptor(
     id="voice",
     name="Voice Engine",
-    status="phase1_placeholder",
-    planned_technologies=("Gemini Live API", "WebSockets"),
-    description="Coordinates real-time bidirectional voice streaming and audio sessions.",
+    status="active",
+    planned_technologies=("Fish Audio API", "FastAPI", "WebSockets"),
+    description="Synthesizes custom-voice L.U.N.A. speech via Fish Audio REST and WebSocket TTS.",
 )

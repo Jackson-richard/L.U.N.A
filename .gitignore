@@ -1,33 +1,67 @@
-# Dependencies
+# Dependencies & Python caches
 node_modules/
 .venv/
 venv/
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
+.ruff_cache/
+.mypy_cache/
 
-# Expo & React Native
+# Expo, React Native & Android build outputs
 mobile/.expo/
 mobile/dist/
 mobile/web-build/
 mobile/android/
 mobile/ios/
+mobile/modules/*/android/build/
+mobile/modules/*/android/.gradle/
+mobile/modules/*/android/.cxx/
+.kotlin/
+.gradle/
+.cxx/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.tsbuildinfo
+.eslintcache
+
+# Signing credentials & mobile provisioning
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
+*.pem
 *.mobileprovision
 *.orig.*
 
 # Environment & secrets
 .env
 .env.*
+.env*.local
 !.env.example
+
+# Runtime databases, temp audio & logs
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+luna_voice_*/
+tmp/
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
 
 # Testing & coverage
 coverage/
 .pytest_cache/
 .coverage
+htmlcov/
 
 # OS & editor
 .DS_Store
