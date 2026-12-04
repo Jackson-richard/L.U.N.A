@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     luna_env: Literal["development", "staging", "production", "test"] = "development"
     luna_app_name: str = "L.U.N.A. Backend"
-    luna_app_version: str = "0.4.0-phase4"
+    luna_app_version: str = "0.5.0-phase5"
     luna_api_v1_prefix: str = "/api/v1"
     luna_host: str = "0.0.0.0"
     luna_port: int = 8000
@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     cognitive_rate_limit_window_seconds: int = 60
     voice_rate_limit_requests: int = 20
     voice_rate_limit_window_seconds: int = 60
+    proactive_rate_limit_requests: int = 12
+    proactive_rate_limit_window_seconds: int = 60
 
     # Future Phase integration placeholders (never hardcoded)
     supabase_url: str | None = None

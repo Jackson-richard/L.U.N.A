@@ -1,11 +1,14 @@
-"""Proactive Engine placeholder package (Phase 2+: anticipatory companion triggers)."""
+"""Proactive Engine package (Phase 5: context-aware proactive check-ins & briefings)."""
 
 from app.engines import EngineDescriptor
 
 DESCRIPTOR = EngineDescriptor(
     id="proactive",
     name="Proactive Engine",
-    status="phase1_placeholder",
-    planned_technologies=("Gemini API", "Firebase Cloud Messaging"),
-    description="Generates timely proactive check-ins, nudges, and daily briefings.",
+    status="active",
+    planned_technologies=("Gemini API", "Android Local Notifications", "SQLite Event Bus"),
+    description=(
+        "Evaluates local task/time context to compose briefings, evening reviews, "
+        "deadline alerts, and intelligent follow-ups."
+    ),
 )

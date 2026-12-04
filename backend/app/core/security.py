@@ -45,6 +45,7 @@ class SlidingWindowRateLimiter:
 
 cognitive_rate_limiter = SlidingWindowRateLimiter()
 voice_rate_limiter = SlidingWindowRateLimiter()
+proactive_rate_limiter = SlidingWindowRateLimiter()
 
 
 def verify_dev_access(
@@ -105,4 +106,17 @@ def enforce_voice_rate_limit(
         key=f"voice:{client_ip}",
         max_requests=settings.voice_rate_limit_requests,
         window_seconds=settings.voice_rate_limit_window_seconds,
+    )
+
+
+def enforce_proactive_rate_limit(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    """Apply strict per-client rate limiting on proactive AI composition endpoints."""
+    client_ip = request.client.host if request.client else "unknown"
+    proactive_rate_limiter.check(
+        key=f"proactive:{client_ip}",
+        max_requests=settings.proactive_rate_limit_requests,
+        window_seconds=settings.proactive_rate_limit_window_seconds,
     )
