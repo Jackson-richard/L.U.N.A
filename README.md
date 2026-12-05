@@ -1,5 +1,13 @@
 # L.U.N.A. — Life Understanding and Navigation Assistant
 
+**L.U.N.A. — Life Understanding and Navigation Assistant**
+
+LUNA is a JARVIS-inspired personal AI companion designed to think, listen, speak, remember and proactively assist. It combines conversational intelligence, long-term memory, task management, intelligent workflow automation and personalized voice interaction to simplify everyday life.
+
+Unlike traditional assistants that wait for commands, LUNA is designed to understand your goals, anticipate your needs and evolve alongside you.
+
+**More than an assistant. An intelligence that grows with you.**
+
 Phase 1 Foundation for an Android-first, voice-first, proactive AI personal companion.
 
 > **Current Scope: Phase 1 Only**
