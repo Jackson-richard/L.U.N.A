@@ -11,8 +11,10 @@ from app.api.schemas.proactive import (
     ProactiveComposeResponse,
     ProactiveStatusResponse,
 )
+from app.core.auth import AuthenticatedUser, get_optional_authenticated_user
 from app.core.config import Settings, get_settings
 from app.core.security import enforce_proactive_rate_limit, verify_dev_access
+from app.engines.memory.service import MemoryEngineService
 from app.engines.proactive.service import ProactiveMessageService
 
 router = APIRouter(prefix="/proactive", tags=["proactive"])
@@ -47,6 +49,15 @@ def get_proactive_status(
 async def compose_proactive_message(
     body: ProactiveComposeRequest,
     service: Annotated[ProactiveMessageService, Depends(get_proactive_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    auth_user: Annotated[AuthenticatedUser | None, Depends(get_optional_authenticated_user)] = None,
 ) -> ProactiveComposeResponse:
     """Compose a natural-language proactive message from observed task context."""
+    if auth_user is not None and not body.context.memory_context:
+        query = f"{body.event_type} {body.focus_task_title or ''} {body.reason}".strip()
+        memory_ctx = await MemoryEngineService(settings=settings).build_prompt_context(
+            auth_user, query=query, max_items=5
+        )
+        if memory_ctx:
+            body.context.memory_context = memory_ctx
     return await service.compose(body)

@@ -48,7 +48,7 @@ def test_v1_engines_status_lists_all_seven_engines() -> None:
         "background",
     }
     for item in data["engines"]:
-        if item["id"] in {"cognitive", "voice", "proactive"}:
+        if item["id"] in {"cognitive", "memory", "voice", "proactive", "workflow"}:
             assert item["status"] == "active"
         else:
             assert item["status"] == "phase1_placeholder"

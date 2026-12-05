@@ -215,6 +215,92 @@ class VoiceUpstreamError(LunaAppError):
         )
 
 
+class MemoryServiceNotConfiguredError(LunaAppError):
+    """Raised when Supabase or embedding configuration is missing."""
+
+    def __init__(self, detail: str | None = None) -> None:
+        super().__init__(
+            message="Memory Engine cloud persistence is not configured on the backend.",
+            code="MEMORY_NOT_CONFIGURED",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            details={"reason": detail} if detail else None,
+        )
+
+
+class MemorySchemaNotReadyError(LunaAppError):
+    """Raised when required Supabase tables or RPCs have not been migrated yet."""
+
+    def __init__(self, detail: str | None = None) -> None:
+        super().__init__(
+            message=(
+                "Supabase memory schema is not initialized yet. Apply "
+                "backend/supabase/migrations/20261206_001_phase6_memory_schema.sql."
+            ),
+            code="MEMORY_SCHEMA_NOT_READY",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            details={"reason": detail} if detail else None,
+        )
+
+
+class MemoryPrivacyBlockedError(LunaAppError):
+    """Raised when storage violates privacy rules, disabled toggles, or secret scrubbing."""
+
+    def __init__(self, message: str, reason: str | None = None) -> None:
+        super().__init__(
+            message=message,
+            code="MEMORY_PRIVACY_BLOCKED",
+            status_code=status.HTTP_403_FORBIDDEN,
+            details={"reason": reason} if reason else None,
+        )
+
+
+class MemoryNotFoundError(LunaAppError):
+    """Raised when a requested user-owned memory record does not exist."""
+
+    def __init__(self, memory_id: str) -> None:
+        super().__init__(
+            message=f"Memory '{memory_id}' was not found.",
+            code="MEMORY_NOT_FOUND",
+            status_code=status.HTTP_404_NOT_FOUND,
+            details={"memory_id": memory_id},
+        )
+
+
+class MemoryUpstreamError(LunaAppError):
+    """Raised on unexpected Supabase PostgREST or embedding upstream failure."""
+
+    def __init__(self, message: str, status_code: int = status.HTTP_502_BAD_GATEWAY) -> None:
+        super().__init__(
+            message=message,
+            code="MEMORY_UPSTREAM_ERROR",
+            status_code=status_code,
+        )
+
+
+class WorkflowValidationError(LunaAppError):
+    """Raised when a workflow plan fails schema, depth, or action validation."""
+
+    def __init__(self, message: str, issues: list[str] | None = None) -> None:
+        super().__init__(
+            message=message,
+            code="WORKFLOW_VALIDATION_ERROR",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            details={"issues": issues} if issues else None,
+        )
+
+
+class WorkflowSecurityError(LunaAppError):
+    """Raised when a workflow requests disallowed, unsafe, or unapproved execution."""
+
+    def __init__(self, message: str, reason: str | None = None) -> None:
+        super().__init__(
+            message=message,
+            code="WORKFLOW_SECURITY_ERROR",
+            status_code=status.HTTP_403_FORBIDDEN,
+            details={"reason": reason} if reason else None,
+        )
+
+
 def _error_payload(
     *,
     code: str,

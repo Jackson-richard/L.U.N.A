@@ -157,7 +157,9 @@ def test_cognitive_status_does_not_expose_key() -> None:
     assert body["status"] == "ready"
     assert "secret-test-key" not in res.text
     assert "create_task" in body["tools"]
-    assert len(body["tools"]) == 14
+    assert "remember_information" in body["tools"]
+    assert "create_workflow" in body["tools"]
+    assert len(body["tools"]) == 30
 
 
 def test_unconfigured_api_key_returns_503() -> None:

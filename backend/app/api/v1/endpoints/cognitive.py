@@ -13,9 +13,11 @@ from app.api.schemas.cognitive import (
     CognitiveStatusResponse,
     ToolResultRequest,
 )
+from app.core.auth import AuthenticatedUser, get_optional_authenticated_user
 from app.core.config import Settings, get_settings
 from app.core.security import enforce_cognitive_rate_limit, verify_dev_access
 from app.engines.cognitive.service import CognitiveEngineService
+from app.engines.memory.service import MemoryEngineService
 
 router = APIRouter(prefix="/cognitive", tags=["cognitive"])
 
@@ -48,8 +50,17 @@ def get_cognitive_status(
 async def cognitive_chat(
     request: ChatRequest,
     service: Annotated[CognitiveEngineService, Depends(get_cognitive_service)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    auth_user: Annotated[AuthenticatedUser | None, Depends(get_optional_authenticated_user)] = None,
 ):
     """Process a conversation turn via Gemini (JSON or SSE stream when stream=true)."""
+    if auth_user is not None and not request.context.memory_context:
+        memory_ctx = await MemoryEngineService(settings=settings).build_prompt_context(
+            auth_user, query=request.message, max_items=7
+        )
+        if memory_ctx:
+            request.context.memory_context = memory_ctx
+
     if request.stream:
         service.ensure_configured()
         return StreamingResponse(

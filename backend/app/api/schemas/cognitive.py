@@ -67,6 +67,7 @@ class ContextSnapshot(BaseModel):
     upcoming_deadlines: list[TaskSnapshotItem] = Field(default_factory=list, max_length=15)
     progress: DailyProgressSnapshot = Field(default_factory=DailyProgressSnapshot)
     preferences: PreferencesSnapshot = Field(default_factory=PreferencesSnapshot)
+    memory_context: str | None = Field(default=None, max_length=4000)
 
 
 class ConversationMessageInput(BaseModel):

@@ -45,6 +45,17 @@ class Settings(BaseSettings):
     voice_cache_max_items: int = 24
     voice_cache_ttl_seconds: int = 600
 
+    # Phase 6: Memory Engine (Gemini Embeddings + Supabase PostgreSQL + pgvector)
+    gemini_embedding_model: str = "gemini-embedding-001"
+    gemini_embedding_dimensions: int = 768
+    supabase_url: str | None = None
+    supabase_secret_key: str | None = None
+    supabase_service_role_key: str | None = None
+    supabase_publishable_key: str | None = None
+    supabase_timeout_seconds: float = 12.0
+    database_url: str | None = None
+    firebase_project_id: str | None = None
+
     # Development API protection & rate limiting
     luna_dev_token: str | None = None
     cognitive_rate_limit_requests: int = 30
@@ -53,11 +64,26 @@ class Settings(BaseSettings):
     voice_rate_limit_window_seconds: int = 60
     proactive_rate_limit_requests: int = 12
     proactive_rate_limit_window_seconds: int = 60
+    memory_rate_limit_requests: int = 45
+    memory_rate_limit_window_seconds: int = 60
+    workflow_rate_limit_requests: int = 30
+    workflow_rate_limit_window_seconds: int = 60
+    workflow_max_steps: int = 20
+    workflow_max_depth: int = 5
 
-    # Future Phase integration placeholders (never hardcoded)
-    supabase_url: str | None = None
-    database_url: str | None = None
-    firebase_project_id: str | None = None
+    @property
+    def effective_supabase_secret_key(self) -> str | None:
+        return self.supabase_secret_key or self.supabase_service_role_key
+
+    @property
+    def effective_supabase_api_key(self) -> str | None:
+        return self.supabase_publishable_key or self.effective_supabase_secret_key
+
+    @property
+    def is_supabase_configured(self) -> bool:
+        return bool(
+            (self.supabase_url or "").strip() and (self.effective_supabase_api_key or "").strip()
+        )
 
 
 @lru_cache

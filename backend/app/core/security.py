@@ -46,6 +46,8 @@ class SlidingWindowRateLimiter:
 cognitive_rate_limiter = SlidingWindowRateLimiter()
 voice_rate_limiter = SlidingWindowRateLimiter()
 proactive_rate_limiter = SlidingWindowRateLimiter()
+memory_rate_limiter = SlidingWindowRateLimiter()
+workflow_rate_limiter = SlidingWindowRateLimiter()
 
 
 def verify_dev_access(
@@ -119,4 +121,30 @@ def enforce_proactive_rate_limit(
         key=f"proactive:{client_ip}",
         max_requests=settings.proactive_rate_limit_requests,
         window_seconds=settings.proactive_rate_limit_window_seconds,
+    )
+
+
+def enforce_memory_rate_limit(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    """Apply per-client rate limiting on Memory Engine endpoints."""
+    client_ip = request.client.host if request.client else "unknown"
+    memory_rate_limiter.check(
+        key=f"memory:{client_ip}",
+        max_requests=settings.memory_rate_limit_requests,
+        window_seconds=settings.memory_rate_limit_window_seconds,
+    )
+
+
+def enforce_workflow_rate_limit(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    """Apply per-client rate limiting on Workflow Engine endpoints."""
+    client_ip = request.client.host if request.client else "unknown"
+    workflow_rate_limiter.check(
+        key=f"workflow:{client_ip}",
+        max_requests=settings.workflow_rate_limit_requests,
+        window_seconds=settings.workflow_rate_limit_window_seconds,
     )

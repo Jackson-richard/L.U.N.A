@@ -1,11 +1,19 @@
-"""Memory Engine placeholder package (Phase 2+: PostgreSQL + pgvector long-term memory)."""
+"""Memory Engine package marker (Phase 6: Active)."""
 
 from app.engines import EngineDescriptor
 
 DESCRIPTOR = EngineDescriptor(
     id="memory",
     name="Memory Engine",
-    status="phase1_placeholder",
-    planned_technologies=("Supabase PostgreSQL", "pgvector"),
-    description="Stores and retrieves semantic memories, preferences, goals, and habits.",
+    status="active",
+    planned_technologies=(
+        "Supabase PostgreSQL",
+        "pgvector",
+        "Gemini Embeddings",
+        "Supabase Auth",
+    ),
+    description=(
+        "User-isolated long-term semantic memory with pgvector retrieval, "
+        "structured Gemini extraction, conflict resolution, and privacy controls."
+    ),
 )
