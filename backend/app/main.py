@@ -21,8 +21,22 @@ logger = get_logger("luna.main")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Emit structured startup and shutdown lifecycle logs."""
+    """Validate production readiness and emit structured lifecycle logs."""
     settings: Settings = app.state.settings
+    missing_prod = [
+        name
+        for name, present in (
+            ("GEMINI_API_KEY", bool((settings.gemini_api_key or "").strip())),
+            ("FISH_AUDIO_API_KEY", bool((settings.fish_audio_api_key or "").strip())),
+            ("SUPABASE_URL", bool((settings.supabase_url or "").strip())),
+        )
+        if not present
+    ]
+    if missing_prod and settings.luna_env.lower() == "production":
+        logger.warning(
+            "L.U.N.A. production backend missing required configuration keys",
+            extra={"missing_keys": missing_prod},
+        )
     logger.info(
         "L.U.N.A. backend starting",
         extra={

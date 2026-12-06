@@ -51,6 +51,8 @@ local.properties
 *.sqlite
 *.sqlite3
 luna_voice_*/
+ml/wakeword/data/
+ml/wakeword/checkpoints/
 tmp/
 *.log
 npm-debug.*

@@ -52,3 +52,38 @@ def test_v1_engines_status_lists_all_seven_engines() -> None:
             assert item["status"] == "active"
         else:
             assert item["status"] == "phase1_placeholder"
+
+
+def test_readiness_endpoint_reflects_configuration_and_prod_gate() -> None:
+    unconfigured_prod = Settings(
+        _env_file=None,
+        luna_env="production",
+        luna_log_level="WARNING",
+        gemini_api_key=None,
+        fish_audio_api_key=None,
+        supabase_url=None,
+        supabase_publishable_key=None,
+        supabase_secret_key=None,
+        supabase_service_role_key=None,
+    )
+    prod_client = TestClient(create_app(unconfigured_prod))
+    r_unconf = prod_client.get("/ready")
+    assert r_unconf.status_code == 503
+    assert r_unconf.json()["status"] == "degraded"
+    assert r_unconf.json()["phase"] == 9
+
+    configured_prod = Settings(
+        _env_file=None,
+        luna_env="production",
+        luna_app_version="1.0.0",
+        luna_log_level="WARNING",
+        gemini_api_key="test-gem",
+        fish_audio_api_key="test-fish",
+        supabase_url="https://example.supabase.co",
+        supabase_publishable_key="sb_publishable_test",
+    )
+    ready_client = TestClient(create_app(configured_prod))
+    r_ready = ready_client.get("/ready")
+    assert r_ready.status_code == 200
+    assert r_ready.json()["status"] == "ready"
+    assert r_ready.json()["version"] == "1.0.0"

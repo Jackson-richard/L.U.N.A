@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
+import time
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -145,6 +147,8 @@ class CognitiveEngineService:
         self._settings = settings
         self._store = store or session_store
         self._client_factory = client_factory
+        self._cached_client: genai.Client | None = None
+        self._cached_client_key: str | None = None
 
     def ensure_configured(self) -> None:
         """Raise CognitiveNotConfiguredError before streaming if API key is missing."""
@@ -157,7 +161,10 @@ class CognitiveEngineService:
             raise CognitiveNotConfiguredError()
         if self._client_factory is not None:
             return self._client_factory(api_key)
-        return genai.Client(api_key=api_key)
+        if self._cached_client is None or self._cached_client_key != api_key:
+            self._cached_client = genai.Client(api_key=api_key)
+            self._cached_client_key = api_key
+        return self._cached_client
 
     def get_status(self) -> CognitiveStatusResponse:
         configured = bool((self._settings.gemini_api_key or "").strip())
@@ -200,6 +207,7 @@ class CognitiveEngineService:
         last_error: LunaAppError | None = None
         for model_name in models_to_try:
             for attempt in range(self._settings.gemini_max_retries + 1):
+                started = time.perf_counter()
                 try:
                     response = await asyncio.wait_for(
                         client.aio.models.generate_content(
@@ -209,11 +217,24 @@ class CognitiveEngineService:
                         ),
                         timeout=self._settings.gemini_timeout_seconds,
                     )
+                    latency_ms = round((time.perf_counter() - started) * 1000, 2)
+                    usage = getattr(response, "usage_metadata", None)
+                    logger.info(
+                        "Gemini generation completed",
+                        extra={
+                            "model": model_name,
+                            "latency_ms": latency_ms,
+                            "prompt_tokens": getattr(usage, "prompt_token_count", None),
+                            "output_tokens": getattr(usage, "candidates_token_count", None),
+                            "total_tokens": getattr(usage, "total_token_count", None),
+                        },
+                    )
                     return response, model_name
                 except asyncio.TimeoutError:
                     last_error = CognitiveTimeoutError(self._settings.gemini_timeout_seconds)
                     if attempt < self._settings.gemini_max_retries:
-                        await asyncio.sleep(0.4 * (2**attempt))
+                        jitter = random.uniform(0.05, 0.25)
+                        await asyncio.sleep(0.4 * (2**attempt) + jitter)
                         continue
                     break  # Try fallback model on persistent primary timeout
                 except genai_errors.APIError as exc:
@@ -225,7 +246,8 @@ class CognitiveEngineService:
                         break  # Try fallback model
                     if isinstance(classified, CognitiveQuotaError):
                         if attempt < self._settings.gemini_max_retries:
-                            await asyncio.sleep(0.6 * (2**attempt))
+                            jitter = random.uniform(0.05, 0.3)
+                            await asyncio.sleep(0.6 * (2**attempt) + jitter)
                             continue
                         break  # Try fallback model if quota hit on primary
                     raise classified from exc

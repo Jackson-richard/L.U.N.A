@@ -1,5 +1,5 @@
-# L.U.N.A. — Life Understanding and Navigation Assistant
-
+# L.U.N.A. — Life Understanding and Navigation Assistant (v1.0.0)
+<<<<<<< HEAD
 **L.U.N.A. — Life Understanding and Navigation Assistant**
 
 LUNA is a JARVIS-inspired personal AI companion designed to think, listen, speak, remember and proactively assist. It combines conversational intelligence, long-term memory, task management, intelligent workflow automation and personalized voice interaction to simplify everyday life.
@@ -12,132 +12,46 @@ Phase 1 Foundation for an Android-first, voice-first, proactive AI personal comp
 
 > **Current Scope: Phase 1 Only**
 > Establishes a modular monorepo (`mobile/` + `backend/`), a cohesive midnight-black/deep-navy/lunar-violet design system, five mobile screens, local SQLite task persistence, and a FastAPI backend skeleton. Future engines (Gemini API, Gemini Live API, PostgreSQL + `pgvector`, Kotlin speech/background bridges, FCM) are intentionally stubbed or marked unimplemented.
+=======
+L.U.N.A. is an Android-first, voice-first, proactive personal AI companion engineered for **CMF Phone 2 Pro** (`arm64-v8a`), combining:
+- **Cognitive Engine**: FastAPI proxy to **Gemini (`gemini-2.5-flash` / `gemini-2.5-flash-lite`)** with 30 validated tool calls, conversation memory, retries, and cancellation.
+- **Voice Engine**: **Fish Audio** custom voice cloud TTS with pooled HTTP connections and automatic Android offline TTS fallback.
+- **Memory Engine**: Local SQLite cache + deletion tombstones synced safely with **Supabase PostgreSQL + 768-dimensional `pgvector`**, JWT authentication, and Row-Level Security (RLS).
+- **Task & Proactive Engines**: Local SQLite persistence (`v6` schema), event-driven nudges, quiet hours, morning briefings, and evening reviews.
+- **Workflow & Action Execution Engine**: DAG workflow planning, cycle/depth/policy validation, version-hash approval gates, crash recovery, and recurring triggers (`/workflows`).
+- **Native Background Intelligence & Custom `"Hey LUNA"` Wake Word**: Local Expo Modules Core v2 Kotlin module (`luna-background`) bundling offline 3-stage **openWakeWord + ONNX Runtime ARM64** (`melspectrogram.onnx`, `embedding_model.onnx`, `hey_luna.onnx`), Android 14–16 foreground microphone service, WorkManager sync, AlarmManager reminders, and Boot recovery.
+>>>>>>> 9c8772e (phase 6)
 
 ---
 
-## Project Structure
+## Repository Layout
 
 ```text
 L.U.N.A/
 ├── README.md
-├── .gitignore
-├── docs/
-│   └── phase1-architecture.md
-├── mobile/                         # React Native + Expo Development Build (TypeScript)
-│   ├── app.json                    # Expo config (com.luna.companion, expo-router, expo-sqlite)
-│   ├── eas.json                    # EAS Build profiles (development, preview, production)
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── eslint.config.js
-│   ├── jest.config.js
-│   ├── jest.setup.ts
-│   ├── src/
-│   │   ├── app/                    # Expo Router tab screens
-│   │   │   ├── _layout.tsx         # Root layout, dark theme, TasksProvider
-│   │   │   ├── index.tsx           # 1. Home dashboard
-│   │   │   ├── luna.tsx            # 2. LUNA interaction screen (simulated voice-first)
-│   │   │   ├── tasks.tsx           # 3. Tasks screen (local SQLite)
-│   │   │   ├── memory.tsx          # 4. Memory screen (empty states)
-│   │   │   └── settings.tsx        # 5. Settings screen (unimplemented preview)
-│   │   ├── core/                   # AppConfig, logger, date/time helpers, domain types
-│   │   ├── database/               # expo-sqlite client & schema initialization
-│   │   ├── design/                 # Shared tokens, theme, and reusable UI primitives
-│   │   ├── engines/                # 7 independent engine modules (interfaces + Phase 1 impls)
-│   │   ├── features/               # Screen implementations & state providers
-│   │   └── native/android/         # Typed contracts for future Kotlin Android modules
-│   └── __tests__/                  # Unit & screen integration tests
-└── backend/                        # Python FastAPI backend
-    ├── pyproject.toml
-    ├── requirements.txt
-    ├── .env.example
-    ├── app/
-    │   ├── main.py                 # App factory, CORS, request logging middleware
-    │   ├── core/                   # Settings, structured JSON logging, centralized error handling
-    │   ├── api/                    # Root + /api/v1 router, /health, /engines/status
-    │   └── engines/                # Placeholder packages for the 7 engines
-    └── tests/                      # Pytest suite
+├── ARCHITECTURE.md
+├── SETUP.md
+├── DEPLOYMENT.md
+├── SECURITY.md
+├── USER_GUIDE.md
+├── TESTING.md
+├── CHANGELOG.md
+├── backend/                     # FastAPI server (Python 3.10+, Dockerfile, Supabase migrations)
+├── mobile/                      # React Native + Expo SDK 58 Android app & Kotlin native modules
+│   ├── modules/luna-voice/      # Android SpeechRecognizer + offline TTS bridge
+│   ├── modules/luna-background/ # Android FGS, WorkManager, AlarmManager, ONNX wake-word
+│   ├── plugins/                 # Persistent Expo prebuild config plugins
+│   └── __tests__/               # Jest unit, UI, workflow, memory, voice, background & release suites
+└── ml/wakeword/                 # Isolated training, dataset & ONNX verification pipeline for "Hey LUNA"
 ```
 
 ---
 
-## Prerequisites
-
-- **Node.js** `22+` and **npm** `10+`
-- **Python** `3.10+`
-- **Java (OpenJDK 21)** & **Android SDK** (`ANDROID_HOME=C:\Android\Sdk`, `platforms;android-37.0`, `build-tools;37.0.0`, `ndk;27.1.12297006`, `cmake;3.22.1`, `cmake;3.30.5`, `platform-tools`), or EAS Build in the cloud
-
----
-
-## Installation Commands
-
-### 1. Backend (FastAPI)
-
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\pip.exe install -r requirements.txt
-Copy-Item .env.example .env
-```
-
-### 2. Mobile (Expo Development Build)
-
-```powershell
-cd mobile
-npm install
-```
-
----
-
-## Application Launch Instructions
-
-### Start the FastAPI Backend
-
-```powershell
-cd backend
-.\.venv\Scripts\uvicorn.exe app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Verify health & Cognitive Engine endpoints:
-- `GET http://localhost:8000/health`
-- `GET http://localhost:8000/api/v1/health`
-- `GET http://localhost:8000/api/v1/engines/status`
-- `GET http://localhost:8000/api/v1/cognitive/status`
-- `POST http://localhost:8000/api/v1/cognitive/chat`
-- `POST http://localhost:8000/api/v1/cognitive/tool-result`
-- Interactive docs: `http://localhost:8000/docs`
-
-> For physical Android testing over USB/LAN, set `EXPO_PUBLIC_API_URL=http://<YOUR_PC_LAN_IP>:8000` (default `http://10.0.2.2:8000` targets the Android emulator) and configure `GEMINI_API_KEY` in `backend/.env`.
-
-### Start the Mobile App (Expo Development Build)
-
-Local Android native dev build (requires `ANDROID_HOME` & emulator/device with USB debugging):
-
-```powershell
-cd mobile
-npx expo run:android
-```
-
-Or build a Development Client APK in the cloud via EAS, install it on Android, and start Metro for the dev client:
-
-```powershell
-cd mobile
-npx eas-cli@latest build --profile development --platform android
-npx expo start --dev-client
-```
-
----
-
-## Verification Commands
-
-```powershell
-# Backend lint & tests
-cd backend
-.\.venv\Scripts\ruff.exe check .
-.\.venv\Scripts\pytest.exe -v
-
-# Mobile typecheck, lint, and tests
-cd mobile
-npm run typecheck
-npx eslint .
-npm test
-```
+## Quick Links
+- Architecture & Engine Diagram: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
+- Developer & Wake-Word Training Setup: [`SETUP.md`](./SETUP.md)
+- Remote Backend Hosting & Android Release Signing: [`DEPLOYMENT.md`](./DEPLOYMENT.md)
+- Security & Key Governance: [`SECURITY.md`](./SECURITY.md)
+- End-User Feature Guide: [`USER_GUIDE.md`](./USER_GUIDE.md)
+- Automated & Device Testing Guide: [`TESTING.md`](./TESTING.md)
+- Release History: [`CHANGELOG.md`](./CHANGELOG.md)

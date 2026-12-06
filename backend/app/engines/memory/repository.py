@@ -60,6 +60,7 @@ class SupabaseMemoryRepository:
     def __init__(self, settings: Settings, http_client: httpx.AsyncClient | None = None) -> None:
         self.settings = settings
         self._http_client = http_client
+        self._pooled_client: httpx.AsyncClient | None = None
 
     def _base_url(self) -> str:
         if not self.settings.is_supabase_configured or not self.settings.supabase_url:
@@ -106,11 +107,14 @@ class SupabaseMemoryRepository:
                 "Content-Type": "application/json",
             }
 
-        close_client = False
         client = self._http_client
         if client is None:
-            client = httpx.AsyncClient(timeout=self.settings.supabase_timeout_seconds)
-            close_client = True
+            if self._pooled_client is None or self._pooled_client.is_closed:
+                self._pooled_client = httpx.AsyncClient(
+                    timeout=self.settings.supabase_timeout_seconds,
+                    limits=httpx.Limits(max_connections=25, max_keepalive_connections=12),
+                )
+            client = self._pooled_client
 
         try:
             response = await client.request(
@@ -122,9 +126,6 @@ class SupabaseMemoryRepository:
             )
         except httpx.HTTPError as exc:
             raise MemoryUpstreamError(f"Supabase connection error: {type(exc).__name__}") from exc
-        finally:
-            if close_client:
-                await client.aclose()
 
         if response.status_code in {401, 403}:
             raise UnauthorizedError("Supabase rejected credentials or RLS authorization.")

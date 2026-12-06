@@ -106,16 +106,27 @@ class FishAudioProvider:
     ) -> None:
         self._config = config
         self._http_client_factory = http_client_factory
+        self._shared_client: httpx.AsyncClient | None = None
 
     def _require_key(self) -> str:
         if not self._config.api_key:
             raise VoiceNotConfiguredError()
         return self._config.api_key
 
-    def _make_http_client(self) -> httpx.AsyncClient:
+    def _get_pooled_client(self) -> tuple[httpx.AsyncClient, bool]:
         if self._http_client_factory is not None:
-            return self._http_client_factory()
-        return httpx.AsyncClient(timeout=self._config.timeout_seconds)
+            return self._http_client_factory(), True
+        if self._shared_client is None or self._shared_client.is_closed:
+            self._shared_client = httpx.AsyncClient(
+                timeout=self._config.timeout_seconds,
+                limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+            )
+        return self._shared_client, False
+
+    async def aclose(self) -> None:
+        if self._shared_client is not None and not self._shared_client.is_closed:
+            await self._shared_client.aclose()
+        self._shared_client = None
 
     def _headers(self, model: str) -> dict[str, str]:
         api_key = self._require_key()
@@ -135,12 +146,12 @@ class FishAudioProvider:
                 error="FISH_AUDIO_API_KEY is not configured.",
             )
 
+        client, should_close = self._get_pooled_client()
         try:
-            async with self._make_http_client() as client:
-                resp = await client.get(
-                    f"{self._config.base_url}/model/{self._config.voice_id}",
-                    headers={"Authorization": f"Bearer {self._config.api_key}"},
-                )
+            resp = await client.get(
+                f"{self._config.base_url}/model/{self._config.voice_id}",
+                headers={"Authorization": f"Bearer {self._config.api_key}"},
+            )
             if resp.status_code == 200:
                 meta = resp.json()
                 return VoiceProviderStatus(
@@ -182,23 +193,29 @@ class FishAudioProvider:
                 voice_id=self._config.voice_id,
                 error=f"Network error contacting Fish Audio: {type(exc).__name__}",
             )
+        finally:
+            if should_close:
+                await client.aclose()
 
     async def synthesize(self, req: VoiceSynthesisRequest) -> VoiceSynthesisResult:
         started = time.perf_counter()
         headers = self._headers(req.model)
         payload = _build_tts_payload(req)
 
+        client, should_close = self._get_pooled_client()
         try:
-            async with self._make_http_client() as client:
-                resp = await client.post(
-                    f"{self._config.base_url}/v1/tts",
-                    headers=headers,
-                    json=payload,
-                )
+            resp = await client.post(
+                f"{self._config.base_url}/v1/tts",
+                headers=headers,
+                json=payload,
+            )
         except httpx.TimeoutException as exc:
             raise VoiceTimeoutError(self._config.timeout_seconds) from exc
         except httpx.HTTPError as exc:
             raise VoiceUpstreamError(f"Fish Audio connection failed: {type(exc).__name__}") from exc
+        finally:
+            if should_close:
+                await client.aclose()
 
         if resp.status_code != 200:
             _raise_for_status(resp.status_code, resp.text)
@@ -238,32 +255,32 @@ class FishAudioProvider:
         head_buffer = bytearray()
         validated = False
 
+        client, should_close = self._get_pooled_client()
         try:
-            async with self._make_http_client() as client:
-                async with client.stream(
-                    "POST",
-                    f"{self._config.base_url}/v1/tts",
-                    headers=headers,
-                    json=payload,
-                ) as resp:
-                    if resp.status_code != 200:
-                        body = await resp.aread()
-                        _raise_for_status(resp.status_code, body.decode("utf-8", errors="ignore"))
+            async with client.stream(
+                "POST",
+                f"{self._config.base_url}/v1/tts",
+                headers=headers,
+                json=payload,
+            ) as resp:
+                if resp.status_code != 200:
+                    body = await resp.aread()
+                    _raise_for_status(resp.status_code, body.decode("utf-8", errors="ignore"))
 
-                    async for chunk in resp.aiter_bytes(chunk_size=4096):
-                        if not chunk:
-                            continue
-                        if first_chunk_ms is None:
-                            first_chunk_ms = round((time.perf_counter() - started) * 1000, 2)
-                        if not validated:
-                            head_buffer.extend(chunk)
-                            if len(head_buffer) >= 64:
-                                validate_audio_bytes(bytes(head_buffer), req.audio_format)
-                                validated = True
-                                yield bytes(head_buffer)
-                                head_buffer.clear()
-                        else:
-                            yield chunk
+                async for chunk in resp.aiter_bytes(chunk_size=4096):
+                    if not chunk:
+                        continue
+                    if first_chunk_ms is None:
+                        first_chunk_ms = round((time.perf_counter() - started) * 1000, 2)
+                    if not validated:
+                        head_buffer.extend(chunk)
+                        if len(head_buffer) >= 64:
+                            validate_audio_bytes(bytes(head_buffer), req.audio_format)
+                            validated = True
+                            yield bytes(head_buffer)
+                            head_buffer.clear()
+                    else:
+                        yield chunk
 
             if not validated:
                 validate_audio_bytes(bytes(head_buffer), req.audio_format)
@@ -272,6 +289,9 @@ class FishAudioProvider:
             raise VoiceTimeoutError(self._config.timeout_seconds) from exc
         except httpx.HTTPError as exc:
             raise VoiceUpstreamError(f"Fish Audio stream failed: {type(exc).__name__}") from exc
+        finally:
+            if should_close:
+                await client.aclose()
 
     async def stream_websocket_tts(
         self,
