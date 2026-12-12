@@ -6,7 +6,7 @@
 
 ![Version](https://img.shields.io/badge/Version-1.0.0-7C5CFF)
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![AI](https://img.shields.io/badge/AI-Gemini-4285F4)
+![AI](https://img.shields.io/badge/AI-Gemini-4285F4)     
 ![Backend](https://img.shields.io/badge/Backend-FastAPI-009688)
 ![Status](https://img.shields.io/badge/Status-Release_Candidate-orange)
 

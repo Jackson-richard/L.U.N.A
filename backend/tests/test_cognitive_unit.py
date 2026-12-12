@@ -402,3 +402,47 @@ def test_streaming_sse_and_context_pruning() -> None:
     block = build_context_block(ctx, "Earlier discussed work priorities.")
     assert "Submit sprint review" in block
     assert "Earlier discussed work priorities." in block
+
+
+def test_release_supabase_jwt_authenticates_without_dev_token(monkeypatch) -> None:
+    async def ok_handler(_model, _contents, _config):
+        return _make_text_response("Got it, all set.")
+
+    from app.core import auth as core_auth
+    from app.core import security as core_security
+
+    async def fake_verify_supabase_token(token: str, settings, http_client=None):
+        if token != "valid-release-jwt":
+            from app.core.errors import UnauthorizedError
+
+            raise UnauthorizedError("Invalid token")
+        return core_auth.AuthenticatedUser(user_id="user-rel-1", email="luna@example.com")
+
+    monkeypatch.setattr(core_security, "verify_supabase_token", fake_verify_supabase_token)
+    monkeypatch.setattr(core_auth, "verify_supabase_token", fake_verify_supabase_token)
+
+    settings = Settings(
+        luna_env="production",
+        gemini_api_key="key",
+        luna_dev_token="server-only-dev-secret",
+        supabase_url="https://example.supabase.co",
+        supabase_publishable_key="sb_publishable_test",
+        luna_log_level="WARNING",
+    )
+    client = _setup_app(settings, ok_handler)
+
+    # Missing credentials in production fail closed cleanly
+    unauth = client.post(
+        "/api/v1/cognitive/chat",
+        json={"conversation_id": "c-rel", "message": "Hi", "context": _sample_context()},
+    )
+    assert unauth.status_code == 401
+
+    # Valid Supabase user JWT succeeds without X-Luna-Token (release APK flow)
+    ok = client.post(
+        "/api/v1/cognitive/chat",
+        headers={"Authorization": "Bearer valid-release-jwt"},
+        json={"conversation_id": "c-rel", "message": "Hi", "context": _sample_context()},
+    )
+    assert ok.status_code == 200
+    assert ok.json()["reply"] == "Got it, all set."

@@ -10,6 +10,7 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Request
 
+from app.core.auth import verify_supabase_token
 from app.core.config import Settings, get_settings
 from app.core.errors import RateLimitExceededError, UnauthorizedError
 
@@ -50,39 +51,71 @@ memory_rate_limiter = SlidingWindowRateLimiter()
 workflow_rate_limiter = SlidingWindowRateLimiter()
 
 
-def verify_dev_access(
+async def verify_dev_access(
     settings: Annotated[Settings, Depends(get_settings)],
     x_luna_token: Annotated[str | None, Header(alias="X-Luna-Token")] = None,
     authorization: Annotated[str | None, Header(alias="Authorization")] = None,
 ) -> None:
-    """Validate LUNA_DEV_TOKEN when configured (fail closed outside dev/test environments)."""
+    """Validate client access via LUNA_DEV_TOKEN (dev) or a verified Supabase JWT (release).
+
+    Fails closed outside dev/test when neither valid dev token nor valid user JWT is supplied.
+    """
     expected = (settings.luna_dev_token or "").strip()
-    if not expected:
-        if settings.luna_env.lower() in {"development", "test", "local"}:
+    header_token = (x_luna_token or "").strip()
+    bearer_token = (
+        authorization[7:].strip()
+        if authorization and authorization.lower().startswith("bearer ")
+        else ""
+    )
+
+    if expected:
+        if header_token and hmac.compare_digest(header_token, expected):
             return
-        raise UnauthorizedError("LUNA_DEV_TOKEN must be configured outside development.")
+        if bearer_token and hmac.compare_digest(bearer_token, expected):
+            return
 
-    candidate = (x_luna_token or "").strip()
-    if not candidate and authorization and authorization.lower().startswith("bearer "):
-        candidate = authorization[7:].strip()
+    if bearer_token and settings.is_supabase_configured:
+        # Release APKs never bundle LUNA_DEV_TOKEN; verify user's Supabase JWT instead.
+        await verify_supabase_token(token=bearer_token, settings=settings)
+        return
 
-    if not candidate or not hmac.compare_digest(candidate, expected):
-        raise UnauthorizedError()
+    if not expected and settings.luna_env.lower() in {"development", "test", "local"}:
+        return
+
+    raise UnauthorizedError(
+        "Valid sign-in session or development token is required to reach this endpoint."
+    )
 
 
-def verify_ws_dev_token(
+async def verify_ws_dev_token(
     settings: Settings,
     token: str | None,
     authorization: str | None = None,
 ) -> bool:
-    """Validate LUNA_DEV_TOKEN for WebSocket connections."""
+    """Validate LUNA_DEV_TOKEN or verified Supabase Bearer JWT for WebSocket connections."""
     expected = (settings.luna_dev_token or "").strip()
-    if not expected:
-        return settings.luna_env.lower() in {"development", "test", "local"}
-    candidate = (token or "").strip()
-    if not candidate and authorization and authorization.lower().startswith("bearer "):
-        candidate = authorization[7:].strip()
-    return bool(candidate and hmac.compare_digest(candidate, expected))
+    raw_token = (token or "").strip()
+    bearer_token = (
+        authorization[7:].strip()
+        if authorization and authorization.lower().startswith("bearer ")
+        else ""
+    )
+
+    if expected:
+        if raw_token and hmac.compare_digest(raw_token, expected):
+            return True
+        if bearer_token and hmac.compare_digest(bearer_token, expected):
+            return True
+
+    jwt_candidate = bearer_token or (raw_token if raw_token.count(".") == 2 else "")
+    if jwt_candidate and settings.is_supabase_configured:
+        try:
+            await verify_supabase_token(token=jwt_candidate, settings=settings)
+            return True
+        except UnauthorizedError:
+            return False
+
+    return not expected and settings.luna_env.lower() in {"development", "test", "local"}
 
 
 def enforce_cognitive_rate_limit(

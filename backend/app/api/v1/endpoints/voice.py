@@ -199,7 +199,7 @@ async def stream_voice_websocket(
     """Stream real-time Fish Audio TTS chunks over an authenticated client WebSocket."""
     token = websocket.headers.get("x-luna-token") or websocket.query_params.get("token")
     authorization = websocket.headers.get("authorization")
-    if not verify_ws_dev_token(settings, token, authorization):
+    if not await verify_ws_dev_token(settings, token, authorization):
         await websocket.close(code=1008)
         return
 
