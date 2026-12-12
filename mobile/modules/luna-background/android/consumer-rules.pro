@@ -1,0 +1,4 @@
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
+-keep class expo.modules.lunabackground.** { *; }
+-keep class androidx.work.** { *; }

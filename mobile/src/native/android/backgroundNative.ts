@@ -1,0 +1,42 @@
+import {
+  addLunaBackgroundListener,
+  cancelNativeBackgroundAlarm,
+  consumePendingNativeTrigger,
+  enqueueNativeImmediateSync,
+  getBackgroundStatus,
+  getFallbackStatusReport,
+  isLunaBackgroundNativeAvailable,
+  openAppPermissionSettings,
+  openBatteryOptimizationSettings,
+  openExactAlarmSettings,
+  scheduleNativeBackgroundAlarm,
+  setNativeConversationState,
+  startNativeBackgroundListening,
+  stopAllNativeBackgroundActivity,
+  stopNativeBackgroundListening,
+  triggerDiagnosticWakeTurn,
+  updateNativeBackgroundConfiguration,
+  type NativeBackgroundStatusReport,
+} from '../../../modules/luna-background';
+
+export const backgroundNativeBridge = {
+  isAvailable: isLunaBackgroundNativeAvailable,
+  getFallbackReport: getFallbackStatusReport,
+  getStatus: getBackgroundStatus,
+  updateConfiguration: updateNativeBackgroundConfiguration,
+  startListening: startNativeBackgroundListening,
+  stopListening: stopNativeBackgroundListening,
+  setConversationState: setNativeConversationState,
+  triggerDiagnosticWake: triggerDiagnosticWakeTurn,
+  scheduleAlarm: scheduleNativeBackgroundAlarm,
+  cancelAlarm: cancelNativeBackgroundAlarm,
+  enqueueImmediateSync: enqueueNativeImmediateSync,
+  stopAllActivity: stopAllNativeBackgroundActivity,
+  consumePendingTrigger: consumePendingNativeTrigger,
+  openBatterySettings: openBatteryOptimizationSettings,
+  openExactAlarmSettings,
+  openAppPermissionSettings,
+  addListener: addLunaBackgroundListener,
+};
+
+export type { NativeBackgroundStatusReport };
